@@ -21,6 +21,7 @@ const manifest = {
   ],
   "permissions": [
     "webRequest",
+    "webNavigation",
     "activeTab"
   ],
   "host_permissions": [
