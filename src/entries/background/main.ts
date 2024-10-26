@@ -28,14 +28,13 @@ browser.webNavigation.onBeforeNavigate.addListener((details) => {
 browser.webRequest.onHeadersReceived.addListener(
   (details) => {
     if (!details.responseHeaders) return;
-    if (details.url !== currentPage) return;
 
     const cspHeader = details.responseHeaders.find(
       (header) => header.name.toLowerCase() === "content-security-policy"
     );
 
     if (cspHeader) {
-      console.log("CSP Header:", cspHeader.value);
+      console.log({ url: details.url, csp: cspHeader.value });
 
       currentPageCSP = cspHeader.value;
     }
