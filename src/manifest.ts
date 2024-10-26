@@ -19,7 +19,13 @@ const manifest = {
       matches: ["*://*/*"],
     },
   ],
-  host_permissions: ["*://*/*"],
+  "permissions": [
+    "webRequest",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   devtools_page: "src/entries/devtools/index.html",
   icons: {
     16: "icons/16.png",
