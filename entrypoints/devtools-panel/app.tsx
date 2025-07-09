@@ -34,9 +34,18 @@ const CSPCard: React.FC<CSPCardProps> = ({ title, icon, rules, source }) => {
 				const valuesString = part.substring(spaceIndex + 1).trim();
 				const values = valuesString.split(' ').filter(value => value.length > 0);
 				
+				// Remove single quotes from values
+				const cleanValues = values.map(value => {
+					// Remove leading and trailing single quotes
+					if (value.startsWith("'") && value.endsWith("'")) {
+						return value.slice(1, -1);
+					}
+					return value;
+				});
+				
 				directives.push({
 					directive,
-					values
+					values: cleanValues
 				});
 			}
 		});
@@ -127,9 +136,6 @@ const CSPCard: React.FC<CSPCardProps> = ({ title, icon, rules, source }) => {
 					
 					return (
 						<div key={`rule-${ruleIndex}`} className="csp-rule-container">
-							<div className="csp-rule-header">
-								<span className="csp-rule-number">Rule {ruleIndex + 1}</span>
-							</div>
 							<table className="csp-table">
 								<thead>
 									<tr>

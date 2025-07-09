@@ -123,20 +123,6 @@ body {
   border-bottom: none;
 }
 
-.csp-rule-header {
-  background: #f1f3f4;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid #e9ecef;
-}
-
-.csp-rule-number {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #6c757d;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
 .csp-table {
   width: 100%;
   border-collapse: collapse;
