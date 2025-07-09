@@ -1,7 +1,10 @@
 browser.devtools.panels.create(
-  "Example Panel",
+  "CSP DevTools",
   "icon/128.png",
   "devtools-panel.html",
+  (panel) => {
+    console.log('CSP DevTools panel created');
+  }
 );
 
 browser.devtools.panels.elements.createSidebarPane("Example Pane", (pane) => {

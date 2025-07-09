@@ -7,6 +7,15 @@ export default defineConfig({
   webExt: {
     startUrls: ['https://wxt.dev'],
   },
+  manifest: {
+    permissions: [
+      'tabs',
+      'activeTab'
+    ],
+    host_permissions: [
+      '<all_urls>'
+    ]
+  },
   vite: () => ({
     plugins: [tailwindcss()],
   }),

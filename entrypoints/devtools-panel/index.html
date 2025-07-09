@@ -3,9 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CSP DevTools</title>
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <p>Example panel details</p>
+    <div id="app">
+      <header class="header">
+        <h1>CSP DevTools</h1>
+        <div class="status" id="status">Loading...</div>
+      </header>
+      
+      <main class="main">
+        <div class="csp-container" id="cspContainer">
+          <div class="no-data" id="noData">
+            <div class="no-data-icon">🔒</div>
+            <h3>No CSP Data Found</h3>
+            <p>Navigate to a page with Content Security Policy headers or meta tags to see CSP rules here.</p>
+          </div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
