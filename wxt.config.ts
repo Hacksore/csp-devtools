@@ -10,7 +10,8 @@ export default defineConfig({
   manifest: {
     permissions: [
       'tabs',
-      'activeTab'
+      'activeTab',
+      'webRequest'
     ],
     host_permissions: [
       '<all_urls>'
