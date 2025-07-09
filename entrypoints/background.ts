@@ -27,47 +27,39 @@ export default defineBackground({
         });
 
         if (cspHeaders.length > 0) {
-          // Verify the tab is still on the same URL asynchronously
-          browser.tabs.get(tabId).then(tab => {
-            if (tab.url !== details.url) {
-              return; // Tab has navigated to a different URL
+          // Always process CSP headers, even if tab data was cleared
+          // Get or create CSP data for this tab
+          let cspData = tabCSPData.get(tabId);
+          if (!cspData) {
+            cspData = {
+              url: details.url,
+              headers: [],
+              metaTags: [],
+              timestamp: new Date().toISOString()
+            };
+          }
+
+          // Add new headers (avoid duplicates)
+          cspHeaders.forEach(header => {
+            if (!cspData.headers.includes(header)) {
+              cspData.headers.push(header);
             }
+          });
 
-            // Get or create CSP data for this tab
-            let cspData = tabCSPData.get(tabId);
-            if (!cspData) {
-              cspData = {
-                url: details.url,
-                headers: [],
-                metaTags: [],
-                timestamp: new Date().toISOString()
-              };
-            }
+          // Update timestamp
+          cspData.timestamp = new Date().toISOString();
+          cspData.url = details.url;
 
-            // Add new headers (avoid duplicates)
-            cspHeaders.forEach(header => {
-              if (!cspData.headers.includes(header)) {
-                cspData.headers.push(header);
-              }
-            });
+          // Store the updated data
+          tabCSPData.set(tabId, cspData);
 
-            // Update timestamp
-            cspData.timestamp = new Date().toISOString();
-            cspData.url = details.url;
-
-            // Store the updated data
-            tabCSPData.set(tabId, cspData);
-
-            // Send to devtools panel if it's open
-            browser.runtime.sendMessage({
-              type: 'CSP_DATA_UPDATE',
-              tabId: tabId,
-              data: cspData
-            }).catch(() => {
-              // Devtools panel might not be open, that's okay
-            });
+          // Send to devtools panel if it's open
+          browser.runtime.sendMessage({
+            type: 'CSP_DATA_UPDATE',
+            tabId: tabId,
+            data: cspData
           }).catch(() => {
-            // Tab might not exist anymore, ignore
+            // Devtools panel might not be open, that's okay
           });
         }
 
@@ -131,17 +123,14 @@ export default defineBackground({
 
     // Clear CSP data when tabs are updated (reloaded, navigated, etc.)
     browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-      const lastUrl = tabLastUrl.get(tabId);
-      const currentUrl = tab.url;
-      
-      // Clear data when navigating to a different URL
-      if (changeInfo.status === 'loading' && currentUrl && lastUrl && currentUrl !== lastUrl) {
-        tabCSPData.delete(tabId);
-      }
-      
-      // Update the last URL
-      if (currentUrl) {
-        tabLastUrl.set(tabId, currentUrl);
+      // Only clear data when the URL actually changes
+      if (changeInfo.url) {
+        const lastUrl = tabLastUrl.get(tabId);
+        if (lastUrl && changeInfo.url !== lastUrl) {
+          // Clear old data when navigating to a different URL
+          tabCSPData.delete(tabId);
+        }
+        tabLastUrl.set(tabId, changeInfo.url);
       }
     });
 
