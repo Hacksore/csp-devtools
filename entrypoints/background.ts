@@ -119,6 +119,11 @@ export default defineBackground({
       if (url) {
         cspHeaderState.delete(url);
       }
+      // Also clean up any CSP data for this tab
+      const cspData = tabCSPData.get(tabId);
+      if (cspData && cspData.url) {
+        cspHeaderState.delete(cspData.url);
+      }
       tabCSPData.delete(tabId);
       tabLastUrl.delete(tabId);
     });
