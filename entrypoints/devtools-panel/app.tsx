@@ -7,6 +7,165 @@ interface CSPData {
 	timestamp: string;
 }
 
+interface CSPDirective {
+	directive: string;
+	values: string[];
+}
+
+interface CSPCardProps {
+	title: string;
+	icon: string;
+	rules: string[];
+	source: string;
+}
+
+const CSPCard: React.FC<CSPCardProps> = ({ title, icon, rules, source }) => {
+	const parseCSPRule = (rule: string): CSPDirective[] => {
+		const directives: CSPDirective[] = [];
+		
+		// Split by semicolon and trim whitespace
+		const parts = rule.split(';').map(part => part.trim()).filter(part => part.length > 0);
+		
+		parts.forEach(part => {
+			// Find the first space to separate directive from values
+			const spaceIndex = part.indexOf(' ');
+			if (spaceIndex > 0) {
+				const directive = part.substring(0, spaceIndex).trim();
+				const valuesString = part.substring(spaceIndex + 1).trim();
+				const values = valuesString.split(' ').filter(value => value.length > 0);
+				
+				directives.push({
+					directive,
+					values
+				});
+			}
+		});
+		
+		return directives;
+	};
+
+	const highlightCSPDirectives = (directive: string): string => {
+		// Common CSP directives
+		const directives = [
+			"default-src",
+			"script-src",
+			"style-src",
+			"img-src",
+			"font-src",
+			"connect-src",
+			"media-src",
+			"object-src",
+			"frame-src",
+			"worker-src",
+			"child-src",
+			"manifest-src",
+			"base-uri",
+			"form-action",
+			"frame-ancestors",
+			"upgrade-insecure-requests",
+			"block-all-mixed-content",
+			"require-trusted-types-for",
+			"sandbox",
+			"report-uri",
+			"report-to",
+			"require-sri-for",
+			"trusted-types",
+		];
+
+		let highlighted = directive;
+
+		// Highlight directives
+		directives.forEach((dir) => {
+			const regex = new RegExp(`\\b${dir}\\b`, "gi");
+			highlighted = highlighted.replace(
+				regex,
+				`<span class="csp-directive">${dir}</span>`,
+			);
+		});
+
+		return highlighted;
+	};
+
+	const highlightCSPValues = (value: string): string => {
+		// Highlight common values
+		const values = [
+			"self",
+			"unsafe-inline",
+			"unsafe-eval",
+			"none",
+			"strict-dynamic",
+			"nonce-",
+			"sha256-",
+			"sha384-",
+			"sha512-",
+		];
+		
+		let highlighted = value;
+		values.forEach((val) => {
+			const regex = new RegExp(`\\b${val.replace("-", "\\-")}\\b`, "gi");
+			highlighted = highlighted.replace(
+				regex,
+				`<span class="csp-value">${val}</span>`,
+			);
+		});
+
+		return highlighted;
+	};
+
+	return (
+		<div className="csp-card">
+			<div className="csp-card-header">
+				<div className="csp-card-title">
+					<span className="csp-card-icon">{icon}</span>
+					{title}
+				</div>
+				<span className="csp-card-count">{rules.length}</span>
+			</div>
+			<div className="csp-card-content">
+				{rules.map((rule, ruleIndex) => {
+					const parsedDirectives = parseCSPRule(rule);
+					
+					return (
+						<div key={`rule-${ruleIndex}`} className="csp-rule-container">
+							<div className="csp-rule-header">
+								<span className="csp-rule-number">Rule {ruleIndex + 1}</span>
+							</div>
+							<table className="csp-table">
+								<thead>
+									<tr>
+										<th>Directive</th>
+										<th>Values</th>
+									</tr>
+								</thead>
+								<tbody>
+									{parsedDirectives.map((directive, index) => (
+										<tr key={`${ruleIndex}-${index}`}>
+											<td className="directive-name">
+												<div
+													dangerouslySetInnerHTML={{ __html: highlightCSPDirectives(directive.directive) }}
+												/>
+											</td>
+											<td className="directive-values">
+												{directive.values.map((value, valueIndex) => (
+													<span key={valueIndex} className="csp-value-item">
+														<span
+															dangerouslySetInnerHTML={{ __html: highlightCSPValues(value) }}
+														/>
+													</span>
+												))}
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					);
+				})}
+			</div>
+		</div>
+	);
+};
+
 export const CSPDevToolsPanel: React.FC = () => {
 	const [status, setStatus] = useState<string>("Initializing...");
 	const [cspData, setCspData] = useState<CSPData | null>(null);
@@ -71,109 +230,9 @@ export const CSPDevToolsPanel: React.FC = () => {
 		};
 	}, [currentTabId, loadCSPData]);
 
-	const highlightCSPDirectives = (rule: string): string => {
-		// Common CSP directives
-		const directives = [
-			"default-src",
-			"script-src",
-			"style-src",
-			"img-src",
-			"font-src",
-			"connect-src",
-			"media-src",
-			"object-src",
-			"frame-src",
-			"worker-src",
-			"child-src",
-			"manifest-src",
-			"base-uri",
-			"form-action",
-			"frame-ancestors",
-			"upgrade-insecure-requests",
-			"block-all-mixed-content",
-			"require-trusted-types-for",
-			"sandbox",
-			"report-uri",
-			"report-to",
-			"require-sri-for",
-			"trusted-types",
-		];
-
-		let highlighted = rule;
-
-		// Highlight directives
-		directives.forEach((directive) => {
-			const regex = new RegExp(`\\b${directive}\\b`, "gi");
-			highlighted = highlighted.replace(
-				regex,
-				`<span class="csp-directive">${directive}</span>`,
-			);
-		});
-
-		// Highlight common values
-		const values = [
-			"self",
-			"unsafe-inline",
-			"unsafe-eval",
-			"none",
-			"strict-dynamic",
-			"nonce-",
-			"sha256-",
-			"sha384-",
-			"sha512-",
-		];
-		values.forEach((value) => {
-			const regex = new RegExp(`\\b${value.replace("-", "\\-")}\\b`, "gi");
-			highlighted = highlighted.replace(
-				regex,
-				`<span class="csp-value">${value}</span>`,
-			);
-		});
-
-		return highlighted;
-	};
-
-	const createCSPRule = (rule: string, source: string, index: number) => (
-		<div key={`${source}-${index}`} className="csp-rule">
-			<div className="csp-rule-header">
-				<span className="csp-rule-type">{source.toUpperCase()}</span>
-				<span className="csp-rule-source">Rule {index}</span>
-			</div>
-			<div
-				className="csp-rule-content"
-				dangerouslySetInnerHTML={{ __html: highlightCSPDirectives(rule) }}
-			/>
-		</div>
-	);
-
-	const addCSPSection = (
-		title: string,
-		icon: string,
-		rules: string[],
-		source: string,
-	) => (
-		<div key={source} className="csp-section">
-			<div className="csp-section-header">
-				<div className="csp-section-title">
-					<span className="csp-section-icon">{icon}</span>
-					{title}
-				</div>
-				<span className="csp-section-count">{rules.length}</span>
-			</div>
-			<div className="csp-content">
-				{rules.map((rule, index) => createCSPRule(rule, source, index + 1))}
-			</div>
-		</div>
-	);
-
 	if (!cspData) {
 		return (
 			<div id="app">
-				<header className="header">
-					<h1>CSP DevTools</h1>
-					<div className="status">{status}</div>
-				</header>
-
 				<main className="main">
 					<div className="csp-container">
 						<div className="no-data">
@@ -190,33 +249,45 @@ export const CSPDevToolsPanel: React.FC = () => {
 		);
 	}
 
+	// Extract origin from URL
+	const getOrigin = (url: string) => {
+		try {
+			const urlObj = new URL(url);
+			return urlObj.origin;
+		} catch {
+			return url;
+		}
+	};
+
 	return (
 		<div id="app">
-			<header className="header">
-				<h1>CSP DevTools</h1>
-				<div className="status">{status}</div>
-			</header>
-
 			<main className="main">
 				<div className="csp-container">
-					{/* URL Info */}
-					<div className="url-info">
-						<h4>Current Page</h4>
-						<p>{cspData.url}</p>
+					{/* Origin Info */}
+					<div className="origin-info">
+						<span className="origin-label">Origin:</span>
+						<span className="origin-url">{getOrigin(cspData.url)}</span>
 					</div>
 
 					{/* Headers section */}
-					{cspData.headers.length > 0 &&
-						addCSPSection("HTTP Headers", "🌐", cspData.headers, "header")}
+					{cspData.headers.length > 0 && (
+						<CSPCard
+							title="HTTP Headers"
+							icon="🌐"
+							rules={cspData.headers}
+							source="header"
+						/>
+					)}
 
 					{/* Meta tags section */}
-					{cspData.metaTags.length > 0 &&
-						addCSPSection("Meta Tags", "🏷️", cspData.metaTags, "meta")}
-
-					{/* Timestamp */}
-					<div className="timestamp">
-						Last updated: {new Date(cspData.timestamp).toLocaleString()}
-					</div>
+					{cspData.metaTags.length > 0 && (
+						<CSPCard
+							title="Meta Tags"
+							icon="🏷️"
+							rules={cspData.metaTags}
+							source="meta"
+						/>
+					)}
 				</div>
 			</main>
 		</div>
