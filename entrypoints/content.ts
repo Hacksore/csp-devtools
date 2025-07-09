@@ -29,10 +29,6 @@ export default defineContentScript({
         }
       });
 
-      // Note: HTTP headers are not accessible from content scripts
-      // CSP headers would need to be captured by the background script
-      // but the webRequest API is not available in this environment
-
       // Also check for any script tags with CSP data
       const scriptTags = document.querySelectorAll('script[data-csp]');
       scriptTags.forEach((script) => {

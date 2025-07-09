@@ -3,23 +3,42 @@ export default defineBackground({
     // Store CSP data for each tab
     const tabCSPData = new Map<number, any>();
 
+    // Track the last URL for each tab to detect navigation
+    const tabLastUrl = new Map<number, string>();
+
+    // Track CSP loading state for each tab
+    const tabCSPState = new Map<number, {
+      url: string;
+      hasHeaders: boolean;
+      hasMetaTags: boolean;
+    }>();
+
+    // Helper to update and send CSP data if available
+    function maybeSendCSP(tabId: number) {
+      const state = tabCSPState.get(tabId);
+      const cspData = tabCSPData.get(tabId);
+      if (!state || !cspData) return;
+      // Only send if at least one of headers or meta tags is present for the current URL
+      if ((state.hasHeaders || state.hasMetaTags) && state.url === cspData.url) {
+        browser.runtime.sendMessage({
+          type: 'CSP_DATA_UPDATE',
+          tabId: tabId,
+          data: cspData
+        }).catch(() => {});
+      }
+    }
+
     // Capture CSP headers from HTTP requests
     browser.webRequest.onHeadersReceived.addListener(
       (details) => {
         const tabId = details.tabId;
         if (tabId === -1) return undefined; // Skip non-tab requests
-
-        // Only process main document requests, not assets
         if (details.type !== 'main_frame') return undefined;
 
         const cspHeaders: string[] = [];
-        
-        // Check for various CSP header names
         details.responseHeaders?.forEach(header => {
           const name = header.name.toLowerCase();
-          if (name === 'content-security-policy' || 
-              name === 'content-security-policy-report-only' ||
-              name === 'x-content-security-policy') {
+          if (name === 'content-security-policy') {
             if (header.value) {
               cspHeaders.push(header.value);
             }
@@ -27,8 +46,6 @@ export default defineBackground({
         });
 
         if (cspHeaders.length > 0) {
-          // Always process CSP headers, even if tab data was cleared
-          // Get or create CSP data for this tab
           let cspData = tabCSPData.get(tabId);
           if (!cspData) {
             cspData = {
@@ -38,31 +55,23 @@ export default defineBackground({
               timestamp: new Date().toISOString()
             };
           }
-
-          // Add new headers (avoid duplicates)
           cspHeaders.forEach(header => {
             if (!cspData.headers.includes(header)) {
               cspData.headers.push(header);
             }
           });
-
-          // Update timestamp
           cspData.timestamp = new Date().toISOString();
           cspData.url = details.url;
-
-          // Store the updated data
           tabCSPData.set(tabId, cspData);
 
-          // Send to devtools panel if it's open
-          browser.runtime.sendMessage({
-            type: 'CSP_DATA_UPDATE',
-            tabId: tabId,
-            data: cspData
-          }).catch(() => {
-            // Devtools panel might not be open, that's okay
+          // Update state
+          tabCSPState.set(tabId, {
+            url: details.url,
+            hasHeaders: true,
+            hasMetaTags: tabCSPState.get(tabId)?.hasMetaTags || false
           });
+          maybeSendCSP(tabId);
         }
-
         return undefined;
       },
       { urls: ['<all_urls>'] },
@@ -74,7 +83,6 @@ export default defineBackground({
       if (message.type === 'CSP_DATA' && sender.tab) {
         const tabId = sender.tab.id;
         if (tabId) {
-          // Get existing data or create new
           let cspData = tabCSPData.get(tabId);
           if (!cspData) {
             cspData = {
@@ -84,22 +92,18 @@ export default defineBackground({
               timestamp: new Date().toISOString()
             };
           }
-
-          // Update with meta tag data
           cspData.metaTags = message.data.metaTags;
           cspData.timestamp = new Date().toISOString();
           cspData.url = message.data.url;
-
           tabCSPData.set(tabId, cspData);
-          
-          // Send to devtools panel if it's open
-          browser.runtime.sendMessage({
-            type: 'CSP_DATA_UPDATE',
-            tabId: tabId,
-            data: cspData
-          }).catch(() => {
-            // Devtools panel might not be open, that's okay
+
+          // Update state
+          tabCSPState.set(tabId, {
+            url: message.data.url,
+            hasHeaders: tabCSPState.get(tabId)?.hasHeaders || false,
+            hasMetaTags: true
           });
+          maybeSendCSP(tabId);
         }
       }
     });
@@ -116,28 +120,20 @@ export default defineBackground({
     // Clean up data when tabs are closed
     browser.tabs.onRemoved.addListener((tabId) => {
       tabCSPData.delete(tabId);
+      tabLastUrl.delete(tabId);
+      tabCSPState.delete(tabId);
     });
 
-    // Track the last URL for each tab to detect navigation
-    const tabLastUrl = new Map<number, string>();
-
-    // Clear CSP data when tabs are updated (reloaded, navigated, etc.)
+    // Clear CSP data and state when tabs are updated (navigated)
     browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-      // Only clear data when the URL actually changes
       if (changeInfo.url) {
         const lastUrl = tabLastUrl.get(tabId);
         if (lastUrl && changeInfo.url !== lastUrl) {
-          // Clear old data when navigating to a different URL
           tabCSPData.delete(tabId);
+          tabCSPState.delete(tabId);
         }
         tabLastUrl.set(tabId, changeInfo.url);
       }
-    });
-
-    // Clean up URL tracking when tabs are closed
-    browser.tabs.onRemoved.addListener((tabId) => {
-      tabCSPData.delete(tabId);
-      tabLastUrl.delete(tabId);
     });
   }
 });
