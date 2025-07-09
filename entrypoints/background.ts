@@ -6,24 +6,24 @@ export default defineBackground({
     // Track the last URL for each tab to detect navigation
     const tabLastUrl = new Map<number, string>();
 
-    // Track CSP header loading state for each tab
-    const tabCSPHeaderState = new Map<number, {
-      url: string;
-      hasHeaders: boolean;
-    }>();
+    // Track CSP header loading state for each URL
+    const cspHeaderState = new Map<string, boolean>();
 
     // Helper to update and send CSP data if available
-    function maybeSendCSP(tabId: number) {
-      const state = tabCSPHeaderState.get(tabId);
+    function maybeSendCSP(tabId: number, url: string) {
+      const hasHeaders = cspHeaderState.get(url);
       const cspData = tabCSPData.get(tabId);
-      if (!state || !cspData) return;
-      // Only send if headers are present for the current URL
-      if (state.hasHeaders && state.url === cspData.url) {
+      if (!hasHeaders || !cspData) return;
+      // Only send if headers are present for the current URL and we haven't sent for this URL yet
+      if (cspData.url === url) {
+        console.log('sending csp data', cspData)
         browser.runtime.sendMessage({
           type: 'CSP_DATA_UPDATE',
           tabId: tabId,
           data: cspData
         }).catch(() => {});
+        // Mark as sent for this URL
+        cspHeaderState.set(url, false);
       }
     }
 
@@ -64,11 +64,8 @@ export default defineBackground({
           tabCSPData.set(tabId, cspData);
 
           // Update state
-          tabCSPHeaderState.set(tabId, {
-            url: details.url,
-            hasHeaders: true
-          });
-          maybeSendCSP(tabId);
+          cspHeaderState.set(details.url, true);
+          maybeSendCSP(tabId, details.url);
         }
         return undefined;
       },
@@ -118,9 +115,12 @@ export default defineBackground({
 
     // Clean up data when tabs are closed
     browser.tabs.onRemoved.addListener((tabId) => {
+      const url = tabLastUrl.get(tabId);
+      if (url) {
+        cspHeaderState.delete(url);
+      }
       tabCSPData.delete(tabId);
       tabLastUrl.delete(tabId);
-      tabCSPHeaderState.delete(tabId);
     });
 
     // Clear CSP data and state when tabs are updated (navigated)
@@ -129,7 +129,7 @@ export default defineBackground({
         const lastUrl = tabLastUrl.get(tabId);
         if (lastUrl && changeInfo.url !== lastUrl) {
           tabCSPData.delete(tabId);
-          tabCSPHeaderState.delete(tabId);
+          cspHeaderState.delete(lastUrl);
         }
         tabLastUrl.set(tabId, changeInfo.url);
       }
