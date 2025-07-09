@@ -1,7 +1,6 @@
 export default defineContentScript({
   matches: ['<all_urls>'],
   main() {
-    console.log('CSP DevTools: Content script loaded');
     
     // Function to extract CSP from headers and meta tags
     function extractCSP() {
