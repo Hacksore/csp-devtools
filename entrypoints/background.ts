@@ -126,12 +126,29 @@ export default defineBackground({
       tabCSPData.delete(tabId);
     });
 
+    // Track the last URL for each tab to detect navigation
+    const tabLastUrl = new Map<number, string>();
+
     // Clear CSP data when tabs are updated (reloaded, navigated, etc.)
     browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-      // Clear data when page starts loading (reload or navigation)
-      if (changeInfo.status === 'loading') {
+      const lastUrl = tabLastUrl.get(tabId);
+      const currentUrl = tab.url;
+      
+      // Clear data when navigating to a different URL
+      if (changeInfo.status === 'loading' && currentUrl && lastUrl && currentUrl !== lastUrl) {
         tabCSPData.delete(tabId);
       }
+      
+      // Update the last URL
+      if (currentUrl) {
+        tabLastUrl.set(tabId, currentUrl);
+      }
+    });
+
+    // Clean up URL tracking when tabs are closed
+    browser.tabs.onRemoved.addListener((tabId) => {
+      tabCSPData.delete(tabId);
+      tabLastUrl.delete(tabId);
     });
   }
 });
