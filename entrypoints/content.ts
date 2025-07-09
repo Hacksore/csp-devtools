@@ -13,7 +13,7 @@ export default defineContentScript({
 
       // Extract CSP from meta tags
       const metaTags = document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]');
-      metaTags.forEach((meta, index) => {
+      metaTags.forEach((meta) => {
         const content = meta.getAttribute('content');
         if (content) {
           cspData.metaTags.push(content);

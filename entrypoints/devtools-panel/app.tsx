@@ -200,25 +200,7 @@ export const CSPDevToolsPanel: React.FC = () => {
 	}, []);
 
 	useEffect(() => {
-		const init = async () => {
-			setStatus("Initializing...");
-
-			// Get the current tab ID
-			const tabs = await browser.tabs.query({
-				active: true,
-				currentWindow: true,
-			});
-			if (tabs[0]?.id) {
-				setCurrentTabId(tabs[0].id);
-				loadCSPData(tabs[0].id);
-			} else {
-				setStatus("No active tab found");
-			}
-		};
-
-		init();
-
-		// Listen for CSP data updates
+		// Set up message listener first, before any async operations
 		const messageListener = (message: any) => {
 			if (
 				message.type === "CSP_DATA_UPDATE" &&
@@ -231,10 +213,39 @@ export const CSPDevToolsPanel: React.FC = () => {
 
 		browser.runtime.onMessage.addListener(messageListener);
 
+		const init = async () => {
+			setStatus("Initializing...");
+
+			// Get the current tab ID
+			const tabs = await browser.tabs.query({
+				active: true,
+				currentWindow: true,
+			});
+
+			if (tabs[0]?.id) {
+				const tabId = tabs[0].id;
+				setCurrentTabId(tabId);
+				
+				// Send INIT message to get any existing CSP data
+				try {
+					await browser.runtime.sendMessage({
+						type: "INIT",
+						tabId: tabId,
+					});
+				} catch (error) {
+					console.error("Error sending INIT message:", error);
+				}
+			} else {
+				setStatus("No active tab found");
+			}
+		};
+
+		init();
+
 		return () => {
 			browser.runtime.onMessage.removeListener(messageListener);
 		};
-	}, [currentTabId, loadCSPData]);
+	}, [currentTabId]);
 
 	if (!cspData) {
 		return (
