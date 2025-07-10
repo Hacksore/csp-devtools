@@ -1,5 +1,5 @@
-import { EventType } from "../constants";
 import type { CSPData } from "../constants";
+import { EventType } from "../constants";
 
 export default defineBackground({
 	main() {
@@ -29,15 +29,22 @@ export default defineBackground({
 				if (tabId === -1) return undefined; // Skip non-tab requests
 				if (details.type !== "main_frame") return undefined;
 
+				console.log("fetching cspData headers for", details.url, tabLastUrl.get(tabId));
+				// if (tabLastUrl.get(tabId) !== details.url) {
+				// 	return;
+				// }
+
 				const cspHeaders: string[] = [];
 				details.responseHeaders?.forEach((header) => {
 					const name = header.name.toLowerCase();
+					// console.log("header", name, header.value);
 					if (name === "content-security-policy") {
 						if (header.value) {
 							cspHeaders.push(header.value);
 						}
 					}
 				});
+
 
 				if (cspHeaders.length > 0) {
 					let cspData = tabCSPData.get(tabId);
@@ -89,11 +96,6 @@ export default defineBackground({
 					trySendCSP(tabId);
 				}
 			}
-		});
-
-		// Listen for devtools panel requests
-		browser.runtime.onMessage.addListener((message, sender) => {
-			console.log("message", message);
 
 			// Handle INIT message from devtools panel
 			if (message.type === EventType.INIT && sender.tab) {
