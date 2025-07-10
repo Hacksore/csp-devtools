@@ -1,28 +1,25 @@
+import { EventType } from "../constants";
+import type { CSPData } from "../constants";
+
 export default defineBackground({
 	main() {
 		// Store CSP data for each tab
-		const tabCSPData = new Map<number, any>();
+		const tabCSPData = new Map<number, CSPData>();
 
 		// Track the last URL for each tab to detect navigation
 		const tabLastUrl = new Map<number, string>();
 
 		// Helper to update and send CSP data if available
-		function maybeSendCSP(tabId: number, url: string) {
+		function trySendCSP(tabId: number) {
 			const cspData = tabCSPData.get(tabId);
 			if (!cspData) return;
 			// Send CSP data if available for the current URL
-			if (cspData.url === url) {
-				console.log("sending csp data", cspData);
-				browser.runtime
-					.sendMessage({
-						type: "CSP_DATA_UPDATE",
-						tabId: tabId,
-						data: cspData,
-					})
-					.catch(() => {
-						// Devtools panel might not be open, that's okay
-					});
-			}
+			console.log("sending csp data", cspData);
+			browser.runtime.sendMessage({
+				type: EventType.CSP_DATA_UPDATE,
+				tabId: tabId,
+				data: cspData,
+			});
 		}
 
 		// Capture CSP headers from HTTP requests
@@ -61,8 +58,7 @@ export default defineBackground({
 					cspData.url = details.url;
 					tabCSPData.set(tabId, cspData);
 
-					// Send CSP data if devtools panel is open
-					maybeSendCSP(tabId, details.url);
+					trySendCSP(tabId);
 				}
 				return undefined;
 			},
@@ -72,7 +68,8 @@ export default defineBackground({
 
 		// Listen for messages from content scripts (meta tags)
 		browser.runtime.onMessage.addListener((message, sender) => {
-			if (message.type === "CSP_DATA" && sender.tab) {
+			console.log("message", message);
+			if (message.type === EventType.CONTENT_SCRIPT_CSP_DATA && sender.tab) {
 				const tabId = sender.tab.id;
 				if (tabId) {
 					let cspData = tabCSPData.get(tabId);
@@ -89,41 +86,19 @@ export default defineBackground({
 					cspData.url = message.data.url;
 					tabCSPData.set(tabId, cspData);
 
-					// Send to devtools panel if it's open
-					browser.runtime
-						.sendMessage({
-							type: "CSP_DATA_UPDATE",
-							tabId: tabId,
-							data: cspData,
-						})
-						.catch(() => {
-							// Devtools panel might not be open, that's okay
-						});
+					trySendCSP(tabId);
 				}
 			}
 		});
 
 		// Listen for devtools panel requests
 		browser.runtime.onMessage.addListener((message, sender) => {
-			if (message.type === "GET_CSP_DATA" && sender.tab) {
-				const tabId = message.tabId;
-				const data = tabCSPData.get(tabId);
-				return Promise.resolve({ data });
-			}
+			console.log("message", message);
 
 			// Handle INIT message from devtools panel
-			if (message.type === "INIT" && sender.tab) {
+			if (message.type === EventType.INIT && sender.tab) {
 				const tabId = message.tabId;
-				const data = tabCSPData.get(tabId);
-				if (data) {
-					// Send all CSP data for the current tab
-					browser.runtime.sendMessage({
-						type: "CSP_DATA_UPDATE",
-						tabId: tabId,
-						data: data,
-					});
-				}
-				return Promise.resolve({ success: true });
+				trySendCSP(tabId);
 			}
 		});
 
@@ -134,7 +109,7 @@ export default defineBackground({
 		});
 
 		// Clear CSP data when tabs are updated (navigated)
-		browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+		browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
 			if (changeInfo.url) {
 				const lastUrl = tabLastUrl.get(tabId);
 				if (lastUrl && changeInfo.url !== lastUrl) {

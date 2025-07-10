@@ -7,6 +7,7 @@ export default defineConfig({
   webExt: {
     startUrls: ['https://wxt.dev'],
   },
+  srcDir: "src",
   manifest: {
     permissions: [
       'tabs',
