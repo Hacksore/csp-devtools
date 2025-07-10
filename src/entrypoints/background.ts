@@ -29,44 +29,56 @@ export default defineBackground({
 				if (tabId === -1) return undefined; // Skip non-tab requests
 				if (details.type !== "main_frame") return undefined;
 
-				console.log("fetching cspData headers for", details.url, tabLastUrl.get(tabId));
-				// if (tabLastUrl.get(tabId) !== details.url) {
-				// 	return;
-				// }
-
-				const cspHeaders: string[] = [];
-				details.responseHeaders?.forEach((header) => {
-					const name = header.name.toLowerCase();
-					// console.log("header", name, header.value);
-					if (name === "content-security-policy") {
-						if (header.value) {
-							cspHeaders.push(header.value);
+				// Verify we're capturing headers for the correct URL by checking against tab URL
+				browser.tabs
+					.get(tabId)
+					.then((tab) => {
+						if (!tab.url) return;
+						// Only capture CSP headers if the request URL matches the tab's current URL
+						// This ensures we're getting headers for the main document, not sub-resources
+						if (details.url !== tab.url) {
+							return;
 						}
-					}
-				});
 
+						const cspHeaders: string[] = [];
+						details.responseHeaders?.forEach((header) => {
+							const name = header.name.toLowerCase();
+							console.log("header", name, header.value);
+							if (name === "content-security-policy") {
+								if (header.value) {
+									cspHeaders.push(header.value);
+								}
+							}
+						});
 
-				if (cspHeaders.length > 0) {
-					let cspData = tabCSPData.get(tabId);
-					if (!cspData) {
-						cspData = {
-							url: details.url,
-							headers: [],
-							metaTags: [],
-							timestamp: new Date().toISOString(),
-						};
-					}
-					cspHeaders.forEach((header) => {
-						if (!cspData.headers.includes(header)) {
-							cspData.headers.push(header);
+						console.log("cspHeaders", cspHeaders, tab.url);
+
+						if (cspHeaders.length > 0) {
+							let cspData = tabCSPData.get(tabId);
+							if (!cspData) {
+								cspData = {
+									url: details.url,
+									headers: [],
+									metaTags: [],
+									timestamp: new Date().toISOString(),
+								};
+							}
+							cspHeaders.forEach((header) => {
+								if (!cspData.headers.includes(header)) {
+									cspData.headers.push(header);
+								}
+							});
+							cspData.timestamp = new Date().toISOString();
+							cspData.url = details.url;
+							tabCSPData.set(tabId, cspData);
+
+							trySendCSP(tabId);
 						}
+					})
+					.catch((error) => {
+						console.error("Error getting tab info:", error);
 					});
-					cspData.timestamp = new Date().toISOString();
-					cspData.url = details.url;
-					tabCSPData.set(tabId, cspData);
 
-					trySendCSP(tabId);
-				}
 				return undefined;
 			},
 			{ urls: ["<all_urls>"] },
