@@ -6,6 +6,7 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   webExt: {
     startUrls: ['https://wxt.dev'],
+    chromiumArgs: ['--user-data-dir=./.wxt/chrome-data'],
   },
   srcDir: "src",
   manifest: {
